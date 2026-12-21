@@ -1,7 +1,6 @@
 """Offline tests. No network: gh and endoflife.date are mocked. Run: python3 -m unittest"""
 import datetime as dt
 import io
-import json
 import os
 import subprocess
 import tempfile

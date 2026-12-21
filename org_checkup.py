@@ -5,7 +5,6 @@ end-of-life container base images. Read-only GitHub API calls via `gh api`.
 Usage: org_checkup.py ORG [--stale-days 30] [--out REPORT.md]
 """
 import argparse
-import base64
 import datetime as dt
 import json
 import os
