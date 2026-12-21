@@ -5,14 +5,17 @@ end-of-life container base images. Read-only GitHub API calls via `gh api`.
 Usage: org_checkup.py ORG [--stale-days 30] [--out REPORT.md]
 """
 import argparse
+import base64
 import datetime as dt
 import json
+import operator
 import os
 import re
 import subprocess
 import sys
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 # Docker Hub image name -> endoflife.date product. Allowlist: only these hit the EOL API.
 IMAGE_PRODUCTS = {
@@ -39,7 +42,7 @@ def gh(path, raw=False):
         cmd += ["--paginate", "--slurp"]
     # GH_TOKEN outranks GITHUB_TOKEN in gh, so pin it to the user's GITHUB_TOKEN.
     r = subprocess.run(cmd, capture_output=True, text=True,
-                       env={**os.environ, "GH_TOKEN": os.environ["GITHUB_TOKEN"]})
+                       env=os.environ | {"GH_TOKEN": os.environ["GITHUB_TOKEN"]})
     if r.returncode:
         if re.search(r"HTTP (404|409)", r.stderr):  # missing file / empty repo
             return None
@@ -56,7 +59,7 @@ def base_images(dockerfile):
     stages = set()
     text = re.sub(r"\\\n", " ", dockerfile)
     for line in text.splitlines():
-        m = re.match(r"\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", line, re.I)
+        m = re.match(r"\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", line, re.IGNORECASE)
         if not m:
             continue
         ref, alias = m.group(1), m.group(2)
@@ -143,10 +146,10 @@ def build_report(org, stale_days, today):
     repos = [r for r in flatten(gh(f"orgs/{org}/repos?per_page=100&type=all")) if not r["archived"]]
     cutoff = (today - dt.timedelta(days=stale_days)).isoformat()
     q = urllib.parse.quote(f"org:{org} is:pr is:open archived:false updated:<{cutoff}")
-    stale = sorted(flatten(gh(f"search/issues?q={q}&per_page=100")), key=lambda i: i["updated_at"])
+    stale = sorted(flatten(gh(f"search/issues?q={q}&per_page=100")), key=operator.itemgetter("updated_at"))
     no_license = sorted(r["name"] for r in repos if not r.get("license"))
     no_ci, eol_images = [], []
-    for r in sorted(repos, key=lambda r: r["name"]):
+    for r in sorted(repos, key=operator.itemgetter("name")):
         has_ci, eol = scan_repo(org, r, today)
         if not has_ci:
             no_ci.append(r["name"])
@@ -200,8 +203,7 @@ def main():
     if a.stale_days < 1:
         sys.exit("--stale-days must be >= 1")
     report = build_report(a.org, a.stale_days, dt.date.today())
-    with open(a.out, "w") as f:
-        f.write(report)
+    Path(a.out).write_text(report)
     print(f"wrote {a.out}")
 
 
