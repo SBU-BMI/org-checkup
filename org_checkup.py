@@ -8,6 +8,7 @@ import argparse
 import base64
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 import sys
@@ -37,7 +38,9 @@ def gh(path, raw=False):
         cmd += ["-H", "Accept: application/vnd.github.raw"]
     elif "per_page" in path:
         cmd += ["--paginate", "--slurp"]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    # GH_TOKEN outranks GITHUB_TOKEN in gh, so pin it to the user's GITHUB_TOKEN.
+    r = subprocess.run(cmd, capture_output=True, text=True,
+                       env={**os.environ, "GH_TOKEN": os.environ["GITHUB_TOKEN"]})
     if r.returncode:
         if re.search(r"HTTP (404|409)", r.stderr):  # missing file / empty repo
             return None
@@ -192,6 +195,8 @@ def main():
     a = ap.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})", a.org):
         sys.exit("invalid org name")
+    if not os.environ.get("GITHUB_TOKEN"):
+        sys.exit("GITHUB_TOKEN not set. Use a token with read access to the org's private repos (classic: repo, read:org).")
     if a.stale_days < 1:
         sys.exit("--stale-days must be >= 1")
     report = build_report(a.org, a.stale_days, dt.date.today())
