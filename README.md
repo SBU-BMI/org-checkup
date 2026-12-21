@@ -1,4 +1,4 @@
-# org-checkup
+# org-checkup 🦷 🪥 
 
 Health report for a GitHub organization, public and private repos. Finds:
 
@@ -60,3 +60,5 @@ The report lists private repo names, PR titles and file paths. Do not commit it 
 - Only the default branch is scanned. Very large repos may return a truncated tree (warned on stderr).
 - Base images built from `ARG` values, `latest`, or untagged images are not checked.
 - Only images listed in `IMAGE_PRODUCTS` are checked.
+
+<br>
