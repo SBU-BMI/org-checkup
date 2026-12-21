@@ -168,7 +168,8 @@ def build_report(org, stale_days, today):
         out += ["| PR | Repository | Author | Last updated |", "|---|---|---|---|"]
         for i in stale:
             name = i["repository_url"].rsplit("/", 1)[-1]
-            title = i["title"].replace("|", "\\|")
+            # PR titles are user-written: escape chars that break link text or table cells.
+            title = re.sub(r"([\\`*_\[\]<>|])", r"\\\1", i["title"])
             out.append(f"| [#{i['number']} {title}]({i['html_url']}) | {name} | {i['user']['login']} | {i['updated_at'][:10]} |")
     else:
         out.append("None.")
